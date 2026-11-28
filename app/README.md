@@ -43,4 +43,6 @@ Regenerate icons and splash screens after changing `resources/`:
 npx capacitor-assets generate --iconBackgroundColor '#0b1020' --iconBackgroundColorDark '#0b1020' --splashBackgroundColor '#0b1020' --splashBackgroundColorDark '#0b1020'
 ```
 
+GitHub builds the Android bundle for Google Play on every push that touches the app (`.github/workflows/android.yml`); the `.aab` is in the run's artifacts. The version users see is `APP_VERSION` in `www/js/app.js`.
+
 See `PUBLISHING.md` for accounts, signing, store forms, and listing text.

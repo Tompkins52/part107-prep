@@ -1,0 +1,101 @@
+name: Android app
+
+# Builds the Google Play bundle (AAB) for the Part 107 Prep app, signed with the upload key when the four
+# PART107_* secrets are set (see app/PUBLISHING.md). The bundle is in the run's artifacts.
+# versionCode is 100 plus the run number (1 to 99 are hand builds), so every run is a new, higher version for Play.
+# versionName comes from APP_VERSION in app/www/js/app.js unless one is typed in when the workflow is run by hand.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "app/**"
+      - "*.html"
+      - "assets/**"
+      - ".github/workflows/android.yml"
+  pull_request:
+    paths:
+      - "app/**"
+      - "*.html"
+      - "assets/**"
+      - ".github/workflows/android.yml"
+  workflow_dispatch:
+    inputs:
+      versionName:
+        description: "Version shown to users, for example 1.1.1. Leave empty to use APP_VERSION from app/www/js/app.js."
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      KS_B64: ${{ secrets.PART107_KEYSTORE_BASE64 }}
+      PART107_KEYSTORE_PASSWORD: ${{ secrets.PART107_KEYSTORE_PASSWORD }}
+      PART107_KEY_ALIAS: ${{ secrets.PART107_KEY_ALIAS }}
+      PART107_KEY_PASSWORD: ${{ secrets.PART107_KEY_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Work out the version
+        env:
+          TYPED_VERSION: ${{ github.event.inputs.versionName }}
+        run: |
+          FROM_APP=$(sed -n 's/.*APP_VERSION *= *"\([^"]*\)".*/\1/p' app/www/js/app.js | head -1)
+          VERSION_NAME="${TYPED_VERSION:-$FROM_APP}"
+          if [ -z "$VERSION_NAME" ]; then echo "::error::No version: APP_VERSION is missing from app/www/js/app.js."; exit 1; fi
+          echo "VERSION_NAME=$VERSION_NAME" >> "$GITHUB_ENV"
+          echo "VERSION_CODE=$((100 + ${{ github.run_number }}))" >> "$GITHUB_ENV"
+          echo "Building version $VERSION_NAME, version code $((100 + ${{ github.run_number }}))"
+
+      - name: Install the app's packages
+        working-directory: app
+        run: npm ci --no-fund
+
+      - name: Check the packages for known security problems
+        working-directory: app
+        run: npm audit --audit-level=high || echo "::warning::npm audit found high or critical problems in the build tools. Run 'npm audit fix' in app/ and commit the result."
+
+      - name: Pull the study content and question bank from the website
+        working-directory: app
+        run: npm run build
+
+      - name: Copy into the Android project
+        working-directory: app
+        run: npx cap sync android
+
+      - name: Build the release bundle
+        working-directory: app/android
+        run: |
+          if [ -n "$KS_B64" ]; then
+            echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/upload.jks"
+            export PART107_KEYSTORE_FILE="$RUNNER_TEMP/upload.jks"
+          fi
+          chmod +x gradlew
+          ./gradlew bundleRelease --no-daemon -PversionCode="$VERSION_CODE" -PversionName="$VERSION_NAME"
+          ls -la app/build/outputs/bundle/release/
+          if [ -n "$KS_B64" ]; then
+            jarsigner -verify app/build/outputs/bundle/release/app-release.aab && echo "Signed with the upload key: ready for Play Console."
+          else
+            echo "::warning::No PART107_* secrets, so the bundle is unsigned. Play Console rejects unsigned bundles; add the secrets (see app/PUBLISHING.md)."
+          fi
+
+      - name: Keep the bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: part107-prep-${{ env.VERSION_NAME }}-${{ env.VERSION_CODE }}-aab
+          path: app/android/app/build/outputs/bundle/release/app-release.aab
+          if-no-files-found: error
+          retention-days: 90
