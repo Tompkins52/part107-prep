@@ -221,7 +221,7 @@
     }));
     children.push(el("div", { class: "card goalcard" }, [
       el("div", { class: "goalrow" }, [
-        UI.ring(pct, act.met ? "var(--green)" : "var(--amber)", 0, "sm", act.pts + "/" + goal),
+        UI.ring(pct, act.met ? "var(--green)" : "var(--amber)", 0, "sm", Math.min(act.pts, goal) + "/" + goal),
         el("div", {}, [
           el("h2", { text: act.met ? "Goal reached today" : (act.pts ? (goal - act.pts) + " to go today" : "Today's goal: " + goal) }),
           el("p", { class: "muted small", text: act.met ? "Come back tomorrow to keep the streak alive." : "Questions and flashcards both count. A module finish counts in full." }),
@@ -737,8 +737,8 @@
     c.setLineDash([8, 5]); c.lineWidth = 1.5;
     c.strokeStyle = "rgba(93,150,245,0.28)"; c.beginPath(); c.arc(W * 0.78, H * 0.3, Math.min(W, H) * 0.3, 0, Math.PI * 2); c.stroke();
     c.strokeStyle = "rgba(240,94,166,0.22)"; c.beginPath(); c.arc(W * 0.15, H * 0.78, Math.min(W, H) * 0.22, 0, Math.PI * 2); c.stroke();
-    c.setLineDash([]); c.strokeStyle = "rgba(93,150,245,0.45)"; c.lineWidth = 2; c.beginPath(); c.arc(W * 0.78, H * 0.3, 9, 0, Math.PI * 2); c.stroke();
-    c.save(); c.translate(W * 0.78, H * 0.3); c.rotate(-0.5); c.fillStyle = "rgba(93,150,245,0.45)"; c.fillRect(-12, -1.5, 24, 3); c.rotate(1.6); c.fillRect(-8, -1.2, 16, 2.4); c.restore();
+    /* No airport symbol at the center of the blue ring: it sat behind body text and read as a stray character. */
+    c.setLineDash([]);
   }
 
   /* ---------- Native integration ---------- */

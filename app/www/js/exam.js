@@ -208,6 +208,8 @@
         this.render(this._container);
         var sc = this._container.closest("#screen"); if (sc) sc.scrollTop = 0;
       }
+      /* Redraw the whole screen so the top bar changes from the exam's name to "Results". When time runs out, tick() does this itself. */
+      if (!timeUp && this.onUpdate) this.onUpdate();
       if (passed && (s.mode === "full" || s.mode === "quick")) { Sound.pass(); Celebrate.confetti(2000); }
       else if (passed) Sound.goal();
       if (window.afterEvent) window.afterEvent("attempt");
