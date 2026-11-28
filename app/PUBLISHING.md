@@ -58,8 +58,21 @@ Google Play App Signing manages the key that signs what users download, but you 
 
 ### Create the release bundle
 
-1. Set the version in `android/app/build.gradle`: `versionCode 1` (increase by 1 on every upload) and `versionName "1.0.0"`.
-2. Build, Generate Signed App Bundle, select the keystore, choose `release`. The `.aab` file lands in `android/app/release/`.
+GitHub builds it (`.github/workflows/android.yml`) on every push to `main` that touches the app or the website content it uses, and on every pull request. Open the run under the repository's Actions tab and download the bundle from its Artifacts; that `.aab` is what goes to Play Console.
+
+- **Version name** (what users see) is `APP_VERSION` in `www/js/app.js`. Change it there and nowhere else; the Android build reads it. To override it for one build, run the workflow by hand (Actions, Android app, Run workflow) and type a version.
+- **Version code** (what Play uses to tell uploads apart) is 100 plus the run number, so every build is higher than the last. Hand builds use 1 to 99.
+
+The bundle is signed with the upload key when these repository secrets exist (Settings, Secrets and variables, Actions). Without them the build still runs but the bundle is unsigned, and Play Console rejects it.
+
+| Secret | Value |
+| --- | --- |
+| `PART107_KEYSTORE_BASE64` | the upload keystore as base64 text. In PowerShell: `[Convert]::ToBase64String([IO.File]::ReadAllBytes("part107-upload.jks"))` |
+| `PART107_KEYSTORE_PASSWORD` | its password |
+| `PART107_KEY_ALIAS` | `upload` |
+| `PART107_KEY_PASSWORD` | the key's password (the same one unless you chose two) |
+
+By hand instead: in Android Studio, Build, Generate Signed App Bundle, select the keystore, choose `release`. The `.aab` file lands in `android/app/release/`. Or from a terminal, set `PART107_KEYSTORE_FILE`, `PART107_KEYSTORE_PASSWORD`, `PART107_KEY_ALIAS` and `PART107_KEY_PASSWORD`, then `cd android && ./gradlew bundleRelease -PversionCode=2`.
 
 ### Google Play Console
 
@@ -158,8 +171,8 @@ Apple guideline 4.2 (minimum functionality) is the one to be ready for with any 
 ## 5. Releasing updates
 
 1. Edit content on the website (or `bank.js` for questions), then in `app/`: `npm run build && npx cap sync`.
-2. Bump `versionName`/`versionCode` (Android) and version/build (Xcode). Change `APP_VERSION` in `www/js/app.js` to match.
-3. Build, test, upload to both stores as above. Apple reviews every update; Google reviews most.
+2. Change `APP_VERSION` in `www/js/app.js`. Android takes its version name from it and GitHub gives each build a new version code, so there is nothing else to bump for Android. For iOS, set the same version and a higher build number in Xcode.
+3. Commit and push. Download the Android bundle from the GitHub run (see "Create the release bundle"). Build iOS in Xcode. Test, then upload to both stores as above. Apple reviews every update; Google reviews most.
 
 ## 6. No Mac?
 

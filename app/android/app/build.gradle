@@ -1,5 +1,9 @@
 apply plugin: 'com.android.application'
 
+// The version users see lives in one place: APP_VERSION in www/js/app.js (the app's About screen shows it too).
+def appVersionMatch = (file('../../www/js/app.js').text =~ /APP_VERSION\s*=\s*"([^"]+)"/)
+def appVersion = appVersionMatch.find() ? appVersionMatch.group(1) : "1.0.0"
+
 android {
     namespace = "com.tompkinssoftwaresystems.part107prep"
     compileSdk = rootProject.ext.compileSdkVersion
@@ -7,8 +11,9 @@ android {
         applicationId "com.tompkinssoftwaresystems.part107prep"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
-        versionName "1.0.0"
+        // GitHub Actions passes these in (-PversionCode=... -PversionName=...); a hand build gets the defaults.
+        versionCode (project.hasProperty('versionCode') ? project.versionCode.toInteger() : 1)
+        versionName (project.hasProperty('versionName') && project.versionName ? project.versionName : appVersion)
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -16,10 +21,23 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    // The upload key comes from the environment (GitHub Actions secrets, or a hand build); without it the bundle is built unsigned.
+    def ksFile = System.getenv("PART107_KEYSTORE_FILE")
+    signingConfigs {
+        if (ksFile) {
+            upload {
+                storeFile file(ksFile)
+                storePassword System.getenv("PART107_KEYSTORE_PASSWORD")
+                keyAlias System.getenv("PART107_KEY_ALIAS")
+                keyPassword System.getenv("PART107_KEY_PASSWORD")
+            }
+        }
+    }
     buildTypes {
         release {
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+            if (ksFile) signingConfig signingConfigs.upload
         }
     }
 }
